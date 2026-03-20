@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mallas Curriculares ESCA</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --text: #e8e8f0;
+    --muted: #555570;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    padding: 2.5rem 2rem 1.8rem;
+    text-align: center;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(108,99,255,.18), transparent);
+    pointer-events: none;
+  }
+  .school-tag {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .7rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: .3rem .8rem;
+    border-radius: 2px;
+    margin-bottom: .9rem;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 30%, #6c63ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle {
+    margin-top: .5rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+  }
+
+  .tabs {
+    display: flex;
+    gap: .4rem;
+    padding: 1rem 2rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    white-space: nowrap;
+    padding: .45rem 1.1rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .tab:hover { color: var(--text); border-color: var(--muted); }
+  .tab.active { color: #0a0a0f; font-weight: 700; border-color: transparent; }
+
+  .stats-bar {
+    display: flex;
+    gap: 2rem;
+    padding: .7rem 2rem;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .stat { display: flex; flex-direction: column; gap: .1rem; }
+  .stat-val { font-size: 1.3rem; font-weight: 800; line-height: 1; }
+  .stat-lbl { font-family: 'JetBrains Mono', monospace; font-size: .6rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+
+  .legend {
+    display: flex;
+    gap: 1.4rem;
+    flex-wrap: wrap;
+    padding: .6rem 2rem;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: .4rem; font-family: 'JetBrains Mono', monospace; font-size: .63rem; color: var(--muted); }
+  .legend-dot  { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+  .legend-line { width: 24px; height: 2px; border-radius: 2px; flex-shrink: 0; }
+
+  .hint {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .62rem;
+    color: var(--muted);
+    padding: .4rem 2rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .flow-outer {
+    overflow-x: auto;
+    padding: 1.8rem 2rem 3rem;
+  }
+  .flow-outer::-webkit-scrollbar { height: 5px; }
+  .flow-outer::-webkit-scrollbar-track { background: var(--surface); }
+  .flow-outer::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+  /* Stage wraps both SVG and grid so SVG coords match */
+  .flow-stage {
+    position: relative;
+    display: inline-flex; /* shrink to content */
+  }
+
+  #connectorSVG {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: visible;
+  }
+
+  .flow-grid {
+    display: flex;
+    gap: 2px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .period-col {
+    display: flex;
+    flex-direction: column;
+    width: 190px;
+    flex-shrink: 0;
+  }
+  .period-header {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .63rem;
+    font-weight: 500;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    padding: .5rem .7rem .4rem;
+    border-bottom: 2px solid currentColor;
+    margin-bottom: .65rem;
+    white-space: nowrap;
+  }
+
+  .subject {
+    border-radius: 5px;
+    padding: .62rem .78rem;
+    margin-bottom: .48rem;
+    cursor: pointer;
+    position: relative;
+    transition: transform .15s, filter .15s, opacity .25s;
+    border: 1px solid transparent;
+    /* keep background so SVG lines appear to go through gaps */
+  }
+  .subject:hover { transform: translateY(-2px); filter: brightness(1.18); }
+
+  .subject.sel       { outline: 2.5px solid #fff; outline-offset: 2px; z-index: 10; filter: brightness(1.2); }
+  .subject.is-prereq { outline: 2.5px solid #ffd93d; outline-offset: 2px; z-index: 9; }
+  .subject.is-child  { outline: 2.5px solid #00d4aa; outline-offset: 2px; z-index: 9; }
+  .subject.dimmed    { opacity: .12; }
+
+  .phase-basic { background: rgba(58,58,88,.6);  border-color: rgba(100,100,160,.22); }
+  .phase-prof  { background: rgba(28,58,46,.65); border-color: rgba(55,115,78,.22); }
+  .phase-title { background: rgba(60,28,28,.65); border-color: rgba(115,55,55,.22); }
+  .phase-tt    { background: rgba(28,28,68,.65); border-color: rgba(80,80,138,.22); }
+
+  .subject-code    { font-family: 'JetBrains Mono', monospace; font-size: .57rem; opacity: .6; margin-bottom: .2rem; }
+  .subject-name    { font-size: .66rem; font-weight: 700; line-height: 1.32; text-transform: uppercase; letter-spacing: .01em; }
+  .subject-credits { font-family: 'JetBrains Mono', monospace; font-size: .55rem; margin-top: .28rem; opacity: .5; }
+
+  /* dot indicator on cards that have prerequisites */
+  .has-prereq-dot {
+    position: absolute;
+    top: 6px; right: 7px;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    opacity: .7;
+  }
+
+  .tooltip {
+    display: none;
+    position: fixed;
+    z-index: 9999;
+    background: #16162a;
+    border: 1px solid #2e2e50;
+    border-radius: 7px;
+    padding: .8rem 1rem;
+    min-width: 210px;
+    max-width: 280px;
+    pointer-events: none;
+    box-shadow: 0 10px 40px rgba(0,0,0,.7);
+  }
+  .tooltip.visible { display: block; }
+  .tooltip-title { font-size: .73rem; font-weight: 700; text-transform: uppercase; margin-bottom: .4rem; line-height: 1.3; }
+  .tooltip-row { font-family: 'JetBrains Mono', monospace; font-size: .62rem; color: var(--muted); margin-top: .2rem; }
+  .tooltip-row span { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="school-tag">ESCA · Escuela Superior de Comercio y Administración</div>
+  <h1>Mallas Curriculares</h1>
+  <div class="subtitle">Hilos de prelación · Flujo de avance académico por carrera</div>
+</header>
+
+<div class="tabs" id="tabs"></div>
+<div class="stats-bar" id="statsBar"></div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:rgba(58,58,88,.9);border:1px solid rgba(100,100,160,.5)"></div>Formación Básica</div>
+  <div class="legend-item"><div class="legend-dot" style="background:rgba(28,58,46,.9);border:1px solid rgba(55,115,78,.5)"></div>Formación Profesional</div>
+  <div class="legend-item"><div class="legend-dot" style="background:rgba(60,28,28,.9);border:1px solid rgba(115,55,55,.5)"></div>Formación Titulación</div>
+  <div class="legend-item"><div class="legend-dot" style="background:rgba(28,28,68,.9);border:1px solid rgba(80,80,138,.5)"></div>Actividades Titulación</div>
+  <div class="legend-item"><div class="legend-line" id="legendLineNormal" style="opacity:.35"></div>Hilo de prelación</div>
+  <div class="legend-item"><div class="legend-line" style="background:#ffd93d"></div>Prerrequisito</div>
+  <div class="legend-item"><div class="legend-line" style="background:#00d4aa"></div>Desbloquea</div>
+</div>
+
+<div class="hint">💡 Clic en una materia para ver su cadena de prelación. Clic en el fondo para deseleccionar.</div>
+
+<div class="flow-outer" id="flowOuter">
+  <div class="flow-stage" id="flowStage">
+    <svg id="connectorSVG" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="flow-grid" id="flowGrid"></div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+/* ══════════════════════════════════════════════
+   DATA
+══════════════════════════════════════════════ */
+const CAREERS = {
+  "ANÁLISIS DE SISTEMAS": {
+    color: "#00d4aa",
+    subjects: [
+      {code:"ADS-P1-101",name:"TÉCNICAS EXPRESIÓN ORAL Y ESCRITA",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"ADS-P1-102",name:"CONTABILIDAD GENERAL",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"ADS-P1-103",name:"ESTANDARIZACIÓN DE PROCESOS",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"ADS-P1-104",name:"COMPUTACIÓN EN LA NUBE",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"ADS-P1-105",name:"FUNDAMENTOS DE PROGRAMACIÓN",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"ADS-P1-106",name:"MATEMÁTICAS I",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"ADS-P2-201",name:"COMPORTAMIENTO PROF. Y ORGANIZACIONAL",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"ADS-P2-202",name:"CONTABILIDAD DE COSTOS",prereq:"ADS-P1-102",credits:3,period:2,phase:"basic"},
+      {code:"ADS-P2-203",name:"MATEMÁTICAS II",prereq:"ADS-P1-106",credits:3,period:2,phase:"basic"},
+      {code:"ADS-P2-204",name:"SISTEMAS OPERATIVOS I",prereq:"ADS-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"ADS-P2-205",name:"PROGRAMACIÓN I",prereq:"ADS-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"ADS-P2-206",name:"PROGRAMACIÓN ORIENTADA A OBJETOS",prereq:"ADS-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"ADS-P3-301",name:"MARKETING DIGITAL",prereq:null,credits:3,period:3,phase:"prof"},
+      {code:"ADS-P3-302",name:"ARQUITECTURA DE COMPUTADORAS",prereq:"ADS-P2-204",credits:3,period:3,phase:"prof"},
+      {code:"ADS-P3-303",name:"BASES DE DATOS I",prereq:"ADS-P2-205",credits:3,period:3,phase:"prof"},
+      {code:"ADS-P3-304",name:"SISTEMA OPERATIVO II",prereq:"ADS-P2-204",credits:3,period:3,phase:"prof"},
+      {code:"ADS-P3-305",name:"PROGRAMACIÓN II",prereq:"ADS-P2-205",credits:3,period:3,phase:"prof"},
+      {code:"ADS-P3-306",name:"TRANSFORMACIÓN DIGITAL",prereq:"ADS-P2-206",credits:3,period:3,phase:"prof"},
+      {code:"ADS-P4-401",name:"PRESUPUESTO I",prereq:"ADS-P2-202",credits:3,period:4,phase:"prof"},
+      {code:"ADS-P4-402",name:"ELECTRÓNICA Y ELECTRICIDAD",prereq:null,credits:3,period:4,phase:"prof"},
+      {code:"ADS-P4-403",name:"REDES I",prereq:"ADS-P3-303",credits:3,period:4,phase:"prof"},
+      {code:"ADS-P4-404",name:"BASES DE DATOS II",prereq:"ADS-P3-303",credits:3,period:4,phase:"prof"},
+      {code:"ADS-P4-405",name:"SEGURIDAD DE SOFTWARE",prereq:null,credits:3,period:4,phase:"prof"},
+      {code:"ADS-P4-406",name:"DISEÑO GRÁFICO",prereq:"ADS-P3-301",credits:3,period:4,phase:"prof"},
+      {code:"ADS-P5-501",name:"DISEÑO DE PROYECTOS",prereq:"ADS-P1-101",credits:3,period:5,phase:"title"},
+      {code:"ADS-P5-502",name:"APLICACIONES PARA MÓVILES",prereq:"ADS-P4-402",credits:3,period:5,phase:"title"},
+      {code:"ADS-P5-503",name:"CABLEADO ESTRUCTURADO",prereq:"ADS-P4-402",credits:3,period:5,phase:"title"},
+      {code:"ADS-P5-504",name:"GESTIÓN DE SEGURIDAD DE BASE",prereq:"ADS-P4-405",credits:3,period:5,phase:"title"},
+      {code:"ADS-P5-505",name:"REDES II",prereq:"ADS-P4-403",credits:3,period:5,phase:"title"},
+      {code:"ADS-P5-506",name:"SEGURIDAD DE APLICACIONES WEB Y MÓVILES",prereq:"ADS-P4-405",credits:3,period:5,phase:"title"},
+      {code:"ADS-P6-601",name:"EVALUACIÓN DE PROYECTOS",prereq:"ADS-P5-501",credits:4,period:6,phase:"title"},
+      {code:"ADS-P6-602",name:"FUNDAMENTOS DE ADMINISTRACIÓN",prereq:"ADS-P4-401",credits:4,period:6,phase:"title"},
+      {code:"ADS-P6-603",name:"DISEÑO DE REDES",prereq:"ADS-P5-505",credits:3,period:6,phase:"title"},
+      {code:"ADS-P6-604",name:"SEGURIDAD EN REDES DE COMPUTADORAS",prereq:"ADS-P5-506",credits:3,period:6,phase:"title"},
+      {code:"ADS-P6-605",name:"TECNOLOGÍA DE COMUNICACIONES",prereq:null,credits:3,period:6,phase:"title"},
+      {code:"ADS-P6-606",name:"PRESUPUESTO II",prereq:"ADS-P4-401",credits:4,period:6,phase:"title"},
+      {code:"ADS-TT-001",name:"VINCULACIÓN",prereq:"TODA LA CARGA",credits:4,period:7,phase:"tt"},
+      {code:"ADS-TT-002",name:"PASANTÍAS",prereq:"TODA LA CARGA",credits:20,period:7,phase:"tt"},
+      {code:"ADS-TT-003",name:"PROYECTO DE TITULACIÓN",prereq:"TODA LA CARGA",credits:15,period:7,phase:"tt"},
+    ]
+  },
+  "COMERCIO EXTERIOR": {
+    color: "#ff6b6b",
+    subjects: [
+      {code:"CEX-P1-101",name:"TÉCNICAS EXPRESIÓN ORAL Y ESCRITA",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"CEX-P1-102",name:"INVESTIGACIÓN CIENTÍFICA",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"CEX-P1-103",name:"UTILITARIOS",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"CEX-P1-104",name:"MATEMÁTICAS APLICADAS I",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"CEX-P1-105",name:"CONTABILIDAD I",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"CEX-P1-106",name:"MARKETING",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"CEX-P2-201",name:"LIDERAZGO EMPRESARIAL",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"CEX-P2-202",name:"ESTADÍSTICAS",prereq:"CEX-P1-104",credits:3,period:2,phase:"basic"},
+      {code:"CEX-P2-203",name:"CONTABILIDAD II",prereq:"CEX-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"CEX-P2-204",name:"ECONOMÍA I",prereq:"CEX-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"CEX-P2-205",name:"COMERCIO EXTERIOR I",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"CEX-P2-206",name:"INVESTIGACIÓN DE MERCADOS",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"CEX-P3-301",name:"TALENTO HUMANO",prereq:null,credits:3,period:3,phase:"prof"},
+      {code:"CEX-P3-302",name:"COMERCIO ELECTRÓNICO",prereq:"CEX-P2-205",credits:3,period:3,phase:"prof"},
+      {code:"CEX-P3-303",name:"MATEMÁTICAS APLICADAS II",prereq:"CEX-P1-104",credits:3,period:3,phase:"prof"},
+      {code:"CEX-P3-304",name:"CONTABILIDAD DE COSTOS",prereq:"CEX-P2-203",credits:3,period:3,phase:"prof"},
+      {code:"CEX-P3-305",name:"AUDITORÍA",prereq:"CEX-P2-203",credits:3,period:3,phase:"prof"},
+      {code:"CEX-P3-306",name:"ECONOMÍA 2",prereq:"CEX-P2-204",credits:3,period:3,phase:"prof"},
+      {code:"CEX-P4-401",name:"ÉTICA PROFESIONAL",prereq:null,credits:3,period:4,phase:"prof"},
+      {code:"CEX-P4-402",name:"SISTEMAS DE INFORMACIÓN GERENCIAL",prereq:"CEX-P1-103",credits:3,period:4,phase:"prof"},
+      {code:"CEX-P4-403",name:"ANÁLISIS DE CRÉDITO",prereq:"CEX-P2-203",credits:3,period:4,phase:"prof"},
+      {code:"CEX-P4-404",name:"PRESUPUESTO",prereq:"CEX-P2-203",credits:3,period:4,phase:"prof"},
+      {code:"CEX-P4-405",name:"MACRO - MICRO ECONOMÍA",prereq:"CEX-P3-306",credits:3,period:4,phase:"prof"},
+      {code:"CEX-P4-406",name:"DERECHO",prereq:"CEX-P4-401",credits:3,period:4,phase:"prof"},
+      {code:"CEX-P5-501",name:"GESTIÓN DE CALIDAD",prereq:"CEX-P2-206",credits:3,period:5,phase:"prof"},
+      {code:"CEX-P5-502",name:"PLANEACIÓN ESTRATÉGICA",prereq:"CEX-P4-404",credits:3,period:5,phase:"prof"},
+      {code:"CEX-P5-503",name:"DISEÑO DE PROYECTOS",prereq:"CEX-P1-101",credits:4,period:5,phase:"prof"},
+      {code:"CEX-P5-504",name:"COMERCIO EXTERIOR II",prereq:"CEX-P2-205",credits:3,period:5,phase:"prof"},
+      {code:"CEX-P5-505",name:"LEGISLACIÓN ADUANERA",prereq:"CEX-P4-406",credits:3,period:5,phase:"prof"},
+      {code:"CEX-P5-506",name:"LOGÍSTICA Y TRANSPORTE",prereq:"CEX-P4-405",credits:3,period:5,phase:"prof"},
+      {code:"CEX-P6-601",name:"EVALUACIÓN DE PROYECTOS",prereq:"CEX-P5-503",credits:3,period:6,phase:"title"},
+      {code:"CEX-P6-602",name:"DESARROLLO DE NEGOCIOS ONLINE",prereq:null,credits:3,period:6,phase:"title"},
+      {code:"CEX-P6-603",name:"CÓDIGO DE LA PRODUCCIÓN",prereq:"CEX-P5-505",credits:3,period:6,phase:"title"},
+      {code:"CEX-P6-604",name:"COMERCIO EXTERIOR III",prereq:"CEX-P5-504",credits:3,period:6,phase:"title"},
+      {code:"CEX-P6-605",name:"PROCEDIMIENTO ADUANERO",prereq:"CEX-P5-506",credits:4,period:6,phase:"title"},
+      {code:"CEX-P6-606",name:"SEGUROS",prereq:"CEX-P4-406",credits:4,period:6,phase:"title"},
+      {code:"CEX-TT-001",name:"VINCULACIÓN",prereq:"TODA LA CARGA",credits:4,period:7,phase:"tt"},
+      {code:"CEX-TT-002",name:"PASANTÍAS",prereq:"TODA LA CARGA",credits:20,period:7,phase:"tt"},
+      {code:"CEX-TT-003",name:"PROYECTO DE TITULACIÓN",prereq:"TODA LA CARGA",credits:15,period:7,phase:"tt"},
+    ]
+  },
+  "GESTIÓN EMPRESARIAL": {
+    color: "#ffd93d",
+    subjects: [
+      {code:"GDE-P1-101",name:"TÉCNICAS EXPRESIÓN ORAL Y ESCRITA",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"GDE-P1-102",name:"INVESTIGACIÓN CIENTÍFICA",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"GDE-P1-103",name:"UTILITARIOS",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"GDE-P1-104",name:"MATEMÁTICAS APLICADAS I",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"GDE-P1-105",name:"CONTABILIDAD I",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"GDE-P1-106",name:"MARKETING",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"GDE-P2-201",name:"LIDERAZGO EMPRESARIAL",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"GDE-P2-202",name:"INVESTIGACIÓN DE MERCADO",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"GDE-P2-203",name:"ESTADÍSTICAS",prereq:"GDE-P1-104",credits:3,period:2,phase:"basic"},
+      {code:"GDE-P2-204",name:"CONTABILIDAD II",prereq:"GDE-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"GDE-P2-205",name:"ECONOMÍA I",prereq:"GDE-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"GDE-P2-206",name:"COMERCIO EXTERIOR",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"GDE-P3-301",name:"TALENTO HUMANO",prereq:"GDE-P2-201",credits:3,period:3,phase:"prof"},
+      {code:"GDE-P3-302",name:"COMERCIO ELECTRÓNICO",prereq:null,credits:3,period:3,phase:"prof"},
+      {code:"GDE-P3-303",name:"MATEMÁTICAS APLICADAS II",prereq:"GDE-P1-104",credits:3,period:3,phase:"prof"},
+      {code:"GDE-P3-304",name:"CONTABILIDAD DE COSTOS",prereq:"GDE-P2-204",credits:3,period:3,phase:"prof"},
+      {code:"GDE-P3-305",name:"AUDITORÍA",prereq:"GDE-P2-204",credits:3,period:3,phase:"prof"},
+      {code:"GDE-P3-306",name:"ECONOMÍA II",prereq:"GDE-P2-205",credits:3,period:3,phase:"prof"},
+      {code:"GDE-P4-401",name:"ÉTICA PROFESIONAL",prereq:null,credits:3,period:4,phase:"prof"},
+      {code:"GDE-P4-402",name:"SISTEMAS DE INFORMACIÓN GERENCIAL",prereq:"GDE-P3-301",credits:3,period:4,phase:"prof"},
+      {code:"GDE-P4-403",name:"ANÁLISIS DE CRÉDITO",prereq:"GDE-P3-305",credits:3,period:4,phase:"prof"},
+      {code:"GDE-P4-404",name:"PRESUPUESTO",prereq:"GDE-P3-304",credits:3,period:4,phase:"prof"},
+      {code:"GDE-P4-405",name:"MACRO - MICRO ECONOMÍA",prereq:"GDE-P3-306",credits:3,period:4,phase:"prof"},
+      {code:"GDE-P4-406",name:"DERECHO",prereq:null,credits:3,period:4,phase:"prof"},
+      {code:"GDE-P5-501",name:"DESARROLLO ORGANIZACIONAL",prereq:"GDE-P4-406",credits:3,period:5,phase:"title"},
+      {code:"GDE-P5-502",name:"GESTIÓN EMPRESARIAL I",prereq:"GDE-P4-401",credits:3,period:5,phase:"title"},
+      {code:"GDE-P5-503",name:"ORGANIZACIÓN Y MÉTODOS",prereq:"GDE-P4-401",credits:3,period:5,phase:"title"},
+      {code:"GDE-P5-504",name:"GESTIÓN DE CALIDAD",prereq:null,credits:3,period:5,phase:"title"},
+      {code:"GDE-P5-505",name:"PLANEACIÓN ESTRATÉGICA",prereq:"GDE-P2-202",credits:3,period:5,phase:"title"},
+      {code:"GDE-P5-506",name:"DISEÑO DE PROYECTOS",prereq:"GDE-P1-101",credits:4,period:5,phase:"title"},
+      {code:"GDE-P6-601",name:"EVALUACIÓN DE PROYECTOS",prereq:"GDE-P5-506",credits:4,period:6,phase:"title"},
+      {code:"GDE-P6-602",name:"GESTIÓN EMPRESARIAL II",prereq:"GDE-P5-502",credits:3,period:6,phase:"title"},
+      {code:"GDE-P6-603",name:"INVESTIGACIÓN OPERATIVA",prereq:"GDE-P1-102",credits:3,period:6,phase:"title"},
+      {code:"GDE-P6-604",name:"PLAN DE NEGOCIOS",prereq:"GDE-P5-505",credits:3,period:6,phase:"title"},
+      {code:"GDE-P6-605",name:"DESARROLLO DE NEGOCIOS ONLINE",prereq:"GDE-P3-302",credits:3,period:6,phase:"title"},
+      {code:"GDE-P6-606",name:"CÓDIGO DE LA PRODUCCIÓN",prereq:"GDE-P4-406",credits:4,period:6,phase:"title"},
+      {code:"GDE-TT-001",name:"VINCULACIÓN",prereq:"TODA LA CARGA",credits:4,period:7,phase:"tt"},
+      {code:"GDE-TT-002",name:"PASANTÍAS",prereq:"TODA LA CARGA",credits:20,period:7,phase:"tt"},
+      {code:"GDE-TT-003",name:"PROYECTO DE TITULACIÓN",prereq:"TODA LA CARGA",credits:15,period:7,phase:"tt"},
+    ]
+  },
+  "MARKETING": {
+    color: "#ff9ff3",
+    subjects: [
+      {code:"MKT-P1-101",name:"TÉCNICAS EXPRESIÓN ORAL Y ESCRITA",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"MKT-P1-102",name:"INVESTIGACIÓN CIENTÍFICA",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"MKT-P1-103",name:"UTILITARIOS",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"MKT-P1-104",name:"MATEMÁTICAS APLICADAS I",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"MKT-P1-105",name:"CONTABILIDAD I",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"MKT-P1-106",name:"MARKETING",prereq:"MATRICULA",credits:3,period:1,phase:"basic"},
+      {code:"MKT-P2-201",name:"LIDERAZGO EMPRESARIAL",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"MKT-P2-202",name:"ESTADÍSTICAS",prereq:"MKT-P1-104",credits:3,period:2,phase:"basic"},
+      {code:"MKT-P2-203",name:"CONTABILIDAD II",prereq:"MKT-P1-105",credits:3,period:2,phase:"basic"},
+      {code:"MKT-P2-204",name:"ECONOMÍA I",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"MKT-P2-205",name:"INVESTIGACIÓN DE MERCADOS",prereq:"MKT-P1-106",credits:3,period:2,phase:"basic"},
+      {code:"MKT-P2-206",name:"COMERCIO EXTERIOR",prereq:null,credits:3,period:2,phase:"basic"},
+      {code:"MKT-P3-301",name:"TALENTO HUMANO",prereq:"MKT-P2-201",credits:3,period:3,phase:"prof"},
+      {code:"MKT-P3-302",name:"COMERCIO ELECTRÓNICO",prereq:"MKT-P2-206",credits:3,period:3,phase:"prof"},
+      {code:"MKT-P3-303",name:"MATEMÁTICAS APLICADAS II",prereq:"MKT-P1-104",credits:3,period:3,phase:"prof"},
+      {code:"MKT-P3-304",name:"AUDITORÍA",prereq:"MKT-P2-203",credits:3,period:3,phase:"prof"},
+      {code:"MKT-P3-305",name:"CONTABILIDAD DE COSTOS",prereq:"MKT-P2-203",credits:3,period:3,phase:"prof"},
+      {code:"MKT-P3-306",name:"ECONOMÍA 2",prereq:"MKT-P2-204",credits:3,period:3,phase:"prof"},
+      {code:"MKT-P4-401",name:"ÉTICA PROFESIONAL",prereq:null,credits:3,period:4,phase:"prof"},
+      {code:"MKT-P4-402",name:"SISTEMAS DE INFORMACIÓN",prereq:"MKT-P1-102",credits:3,period:4,phase:"prof"},
+      {code:"MKT-P4-403",name:"ANÁLISIS DE CRÉDITO",prereq:"MKT-P3-304",credits:3,period:4,phase:"prof"},
+      {code:"MKT-P4-404",name:"PRESUPUESTO",prereq:"MKT-P3-305",credits:3,period:4,phase:"prof"},
+      {code:"MKT-P4-405",name:"MACRO - MICRO ECONOMÍA",prereq:"MKT-P3-306",credits:3,period:4,phase:"prof"},
+      {code:"MKT-P4-406",name:"DERECHO",prereq:null,credits:3,period:4,phase:"prof"},
+      {code:"MKT-P5-501",name:"GESTIÓN DE CALIDAD",prereq:null,credits:3,period:5,phase:"prof"},
+      {code:"MKT-P5-502",name:"PLANEACIÓN ESTRATÉGICA",prereq:"MKT-P4-402",credits:3,period:5,phase:"prof"},
+      {code:"MKT-P5-503",name:"DISEÑO DE PROYECTOS",prereq:"MKT-P1-101",credits:3,period:5,phase:"prof"},
+      {code:"MKT-P5-504",name:"MERCADEO Y COMPETITIVIDAD",prereq:"MKT-P4-404",credits:3,period:5,phase:"prof"},
+      {code:"MKT-P5-505",name:"GESTIÓN Y RELACIÓN CON EL CLIENTE",prereq:"MKT-P4-401",credits:3,period:5,phase:"prof"},
+      {code:"MKT-P5-506",name:"EMPRENDIMIENTO E INNOVACIÓN",prereq:"MKT-P1-103",credits:4,period:5,phase:"prof"},
+      {code:"MKT-P6-601",name:"EVALUACIÓN DE PROYECTOS",prereq:"MKT-P5-503",credits:3,period:6,phase:"title"},
+      {code:"MKT-P6-602",name:"DESARROLLO DE NEGOCIOS ONLINE",prereq:null,credits:4,period:6,phase:"title"},
+      {code:"MKT-P6-603",name:"CÓDIGO DE LA PRODUCCIÓN",prereq:"MKT-P4-406",credits:3,period:6,phase:"title"},
+      {code:"MKT-P6-604",name:"PROMOCIÓN DE VENTAS Y MERCHANDISING",prereq:"MKT-P1-106",credits:3,period:6,phase:"title"},
+      {code:"MKT-P6-605",name:"ESTRATEGIA DE PRODUCTOS Y PRECIOS",prereq:"MKT-P5-506",credits:3,period:6,phase:"title"},
+      {code:"MKT-P6-606",name:"ESTRATEGIAS DE DISTRIBUCIÓN",prereq:"MKT-P5-504",credits:4,period:6,phase:"title"},
+      {code:"MKT-TT-001",name:"VINCULACIÓN",prereq:"TODA LA CARGA",credits:4,period:7,phase:"tt"},
+      {code:"MKT-TT-002",name:"PASANTÍAS",prereq:"TODA LA CARGA",credits:20,period:7,phase:"tt"},
+      {code:"MKT-TT-003",name:"PROYECTO DE TITULACIÓN",prereq:"TODA LA CARGA",credits:15,period:7,phase:"tt"},
+    ]
+  }
+};
+
+const PERIOD_LABELS = ["PERÍODO I","PERÍODO II","PERÍODO III","PERÍODO IV","PERÍODO V","PERÍODO VI","TITULACIÓN"];
+const PHASE_LABELS  = { basic:"Formación Básica", prof:"Formación Profesional", title:"Formación Titulación", tt:"Actividades" };
+
+/* ══════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════ */
+let currentCareer = Object.keys(CAREERS)[0];
+let selectedCode  = null;
+
+/* ══════════════════════════════════════════════
+   TABS
+══════════════════════════════════════════════ */
+const tabsEl = document.getElementById('tabs');
+Object.keys(CAREERS).forEach(name => {
+  const btn = document.createElement('button');
+  btn.className = 'tab' + (name === currentCareer ? ' active' : '');
+  btn.textContent = name;
+  applyTabStyle(btn, name, name === currentCareer);
+  btn.onclick = () => switchCareer(name);
+  tabsEl.appendChild(btn);
+});
+
+function applyTabStyle(btn, name, active) {
+  btn.style.background = active ? CAREERS[name].color : '';
+  btn.style.color      = active ? '#0a0a0f' : '';
+}
+
+function switchCareer(name) {
+  currentCareer = name;
+  selectedCode  = null;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const n = Object.keys(CAREERS)[i];
+    const active = n === name;
+    t.classList.toggle('active', active);
+    applyTabStyle(t, n, active);
+  });
+  render();
+}
+
+/* ══════════════════════════════════════════════
+   STATS
+══════════════════════════════════════════════ */
+function renderStats() {
+  const s       = CAREERS[currentCareer].subjects;
+  const regular = s.filter(x => x.phase !== 'tt');
+  const totalC  = s.reduce((a, b) => a + b.credits, 0);
+  const withPre = s.filter(x => x.prereq && x.prereq !== 'MATRICULA' && x.prereq !== 'TODA LA CARGA').length;
+  const color   = CAREERS[currentCareer].color;
+
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat">
+      <div class="stat-val" style="color:${color}">${regular.length}</div>
+      <div class="stat-lbl">Materias</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" style="color:${color}">${totalC}</div>
+      <div class="stat-lbl">Créditos totales</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" style="color:${color}">${withPre}</div>
+      <div class="stat-lbl">Con prerrequisito</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" style="color:${color}">6</div>
+      <div class="stat-lbl">Períodos</div>
+    </div>
+  `;
+}
+
+/* ══════════════════════════════════════════════
+   RENDER FLOW + CARDS
+══════════════════════════════════════════════ */
+function render() {
+  renderStats();
+  renderGrid();
+  // Wait a frame so layout is painted, then draw SVG
+  requestAnimationFrame(() => requestAnimationFrame(drawAllThreads));
+}
+
+function renderGrid() {
+  const grid     = document.getElementById('flowGrid');
+  grid.innerHTML = '';
+  const subjects = CAREERS[currentCareer].subjects;
+  const color    = CAREERS[currentCareer].color;
+
+  // Update legend line color
+  document.getElementById('legendLineNormal').style.background = color;
+
+  for (let p = 1; p <= 7; p++) {
+    const col  = document.createElement('div');
+    col.className = 'period-col';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'period-header';
+    hdr.style.color = color;
+    hdr.textContent = PERIOD_LABELS[p - 1];
+    col.appendChild(hdr);
+
+    subjects.filter(s => s.period === p).forEach(s => {
+      const card = document.createElement('div');
+      card.className = `subject phase-${s.phase}`;
+      card.dataset.code = s.code;
+
+      const hasRealPrereq = s.prereq && s.prereq !== 'MATRICULA' && s.prereq !== 'TODA LA CARGA';
+
+      card.innerHTML = `
+        ${hasRealPrereq ? `<div class="has-prereq-dot" style="background:${color}"></div>` : ''}
+        <div class="subject-code">${s.code}</div>
+        <div class="subject-name">${s.name}</div>
+        <div class="subject-credits">${s.credits} cr${hasRealPrereq ? ' · ← ' + s.prereq : ''}</div>
+      `;
+
+      card.addEventListener('click', e => { e.stopPropagation(); handleSelect(s.code); });
+      card.addEventListener('mousemove', e => showTooltip(e, s, subjects));
+      card.addEventListener('mouseleave', hideTooltip);
+
+      col.appendChild(card);
+    });
+
+    document.getElementById('flowGrid').appendChild(col);
+  }
+}
+
+/* ══════════════════════════════════════════════
+   SVG THREADS
+══════════════════════════════════════════════ */
+function getCardEl(code) {
+  return document.querySelector(`.subject[data-code="${code}"]`);
+}
+
+function cardCenter(el) {
+  const stage  = document.getElementById('flowStage');
+  const srect  = stage.getBoundingClientRect();
+  const crect  = el.getBoundingClientRect();
+  // mid-right of source (prereq), mid-left of target (child)
+  return {
+    rx: crect.right  - srect.left,  // right edge x
+    lx: crect.left   - srect.left,  // left  edge x
+    cy: crect.top    - srect.top + crect.height / 2,
+  };
+}
+
+function makePath(x1, y1, x2, y2, color, opacity, width, dashed) {
+  const cx = (x1 + x2) / 2;
+  const d  = `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+  const p  = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', d);
+  p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', color);
+  p.setAttribute('stroke-width', width);
+  p.setAttribute('stroke-opacity', opacity);
+  p.setAttribute('stroke-linecap', 'round');
+  if (dashed) p.setAttribute('stroke-dasharray', '4 4');
+  return p;
+}
+
+function drawAllThreads(highlight = null) {
+  const svg      = document.getElementById('connectorSVG');
+  svg.innerHTML  = '';
+  const subjects = CAREERS[currentCareer].subjects;
+  const color    = CAREERS[currentCareer].color;
+
+  // Add arrowhead marker
+  const defs   = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+  marker.setAttribute('id', 'arrow');
+  marker.setAttribute('viewBox', '0 0 8 8');
+  marker.setAttribute('refX', '7');
+  marker.setAttribute('refY', '4');
+  marker.setAttribute('markerWidth', '5');
+  marker.setAttribute('markerHeight', '5');
+  marker.setAttribute('orient', 'auto-start-reverse');
+  const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  poly.setAttribute('points', '0,0 8,4 0,8');
+  poly.setAttribute('fill', color);
+  poly.setAttribute('fill-opacity', '0.5');
+  marker.appendChild(poly);
+  defs.appendChild(marker);
+
+  // yellow prereq arrow
+  const markerY = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+  markerY.setAttribute('id', 'arrowY');
+  markerY.setAttribute('viewBox', '0 0 8 8');
+  markerY.setAttribute('refX', '7');
+  markerY.setAttribute('refY', '4');
+  markerY.setAttribute('markerWidth', '5');
+  markerY.setAttribute('markerHeight', '5');
+  markerY.setAttribute('orient', 'auto-start-reverse');
+  const polyY = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  polyY.setAttribute('points', '0,0 8,4 0,8');
+  polyY.setAttribute('fill', '#ffd93d');
+  markerY.appendChild(polyY);
+  defs.appendChild(markerY);
+
+  // green child arrow
+  const markerG = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+  markerG.setAttribute('id', 'arrowG');
+  markerG.setAttribute('viewBox', '0 0 8 8');
+  markerG.setAttribute('refX', '7');
+  markerG.setAttribute('refY', '4');
+  markerG.setAttribute('markerWidth', '5');
+  markerG.setAttribute('markerHeight', '5');
+  markerG.setAttribute('orient', 'auto-start-reverse');
+  const polyG = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  polyG.setAttribute('points', '0,0 8,4 0,8');
+  polyG.setAttribute('fill', '#00d4aa');
+  markerG.appendChild(polyG);
+  defs.appendChild(markerG);
+
+  svg.appendChild(defs);
+
+  // Draw connections
+  subjects.forEach(s => {
+    if (!s.prereq || s.prereq === 'MATRICULA' || s.prereq === 'TODA LA CARGA') return;
+    const srcEl  = getCardEl(s.prereq);
+    const dstEl  = getCardEl(s.code);
+    if (!srcEl || !dstEl) return;
+
+    const src = cardCenter(srcEl);
+    const dst = cardCenter(dstEl);
+
+    let strokeColor   = color;
+    let strokeOpacity = highlight ? 0.08 : 0.22;
+    let strokeWidth   = 1.5;
+    let markerId      = 'arrow';
+
+    if (highlight) {
+      const prereqs = getAncestors(highlight, subjects);
+      const children = getDescendants(highlight, subjects);
+
+      if (s.prereq === highlight || children.includes(s.prereq)) {
+        // child connection
+        strokeColor   = '#00d4aa';
+        strokeOpacity = 0.9;
+        strokeWidth   = 2.2;
+        markerId      = 'arrowG';
+      } else if (s.code === highlight || prereqs.includes(s.code)) {
+        // prereq connection
+        strokeColor   = '#ffd93d';
+        strokeOpacity = 0.9;
+        strokeWidth   = 2.2;
+        markerId      = 'arrowY';
+      } else {
+        strokeOpacity = 0.04;
+      }
+    }
+
+    const path = makePath(src.rx, src.cy, dst.lx, dst.cy, strokeColor, strokeOpacity, strokeWidth, false);
+    path.setAttribute('marker-end', `url(#${markerId})`);
+    svg.appendChild(path);
+  });
+}
+
+/* ══════════════════════════════════════════════
+   ANCESTRY HELPERS
+══════════════════════════════════════════════ */
+function getAncestors(code, subjects, visited = new Set()) {
+  if (visited.has(code)) return [];
+  visited.add(code);
+  const s = subjects.find(x => x.code === code);
+  if (!s || !s.prereq || s.prereq === 'MATRICULA' || s.prereq === 'TODA LA CARGA') return [];
+  return [s.prereq, ...getAncestors(s.prereq, subjects, visited)];
+}
+
+function getDescendants(code, subjects, visited = new Set()) {
+  if (visited.has(code)) return [];
+  visited.add(code);
+  const children = subjects.filter(x => x.prereq === code).map(x => x.code);
+  const result   = [...children];
+  children.forEach(c => result.push(...getDescendants(c, subjects, visited)));
+  return result;
+}
+
+/* ══════════════════════════════════════════════
+   SELECTION
+══════════════════════════════════════════════ */
+function handleSelect(code) {
+  if (selectedCode === code) { clearSelect(); return; }
+  selectedCode = code;
+  applyHighlight(code);
+}
+
+function applyHighlight(code) {
+  const subjects   = CAREERS[currentCareer].subjects;
+  const prereqs    = getAncestors(code, subjects);
+  const children   = getDescendants(code, subjects);
+  const allCards   = document.querySelectorAll('.subject');
+
+  allCards.forEach(el => {
+    const c = el.dataset.code;
+    el.classList.remove('sel', 'is-prereq', 'is-child', 'dimmed');
+    if (c === code)          el.classList.add('sel');
+    else if (prereqs.includes(c))  el.classList.add('is-prereq');
+    else if (children.includes(c)) el.classList.add('is-child');
+    else                           el.classList.add('dimmed');
+  });
+
+  drawAllThreads(code);
+}
+
+function clearSelect() {
+  selectedCode = null;
+  document.querySelectorAll('.subject').forEach(el => {
+    el.classList.remove('sel', 'is-prereq', 'is-child', 'dimmed');
+  });
+  drawAllThreads(null);
+}
+
+document.getElementById('flowOuter').addEventListener('click', clearSelect);
+
+/* ══════════════════════════════════════════════
+   TOOLTIP
+══════════════════════════════════════════════ */
+function showTooltip(e, s, subjects) {
+  const tt = document.getElementById('tooltip');
+  const prereqName = s.prereq && s.prereq !== 'MATRICULA' && s.prereq !== 'TODA LA CARGA'
+    ? (subjects.find(x => x.code === s.prereq)?.name || s.prereq)
+    : (s.prereq || '—');
+
+  const children   = subjects.filter(x => x.prereq === s.code);
+  const childNames = children.length ? children.map(c => c.name).join(', ') : '—';
+
+  tt.innerHTML = `
+    <div class="tooltip-title">${s.name}</div>
+    <div class="tooltip-row">Código: <span>${s.code}</span></div>
+    <div class="tooltip-row">Créditos: <span>${s.credits}</span></div>
+    <div class="tooltip-row">Período: <span>${PERIOD_LABELS[s.period - 1]}</span></div>
+    <div class="tooltip-row">Fase: <span>${PHASE_LABELS[s.phase]}</span></div>
+    <div class="tooltip-row">Prerrequisito: <span>${prereqName}</span></div>
+    <div class="tooltip-row">Desbloquea: <span>${childNames}</span></div>
+  `;
+  tt.classList.add('visible');
+  posTooltip(e);
+}
+
+function hideTooltip() { document.getElementById('tooltip').classList.remove('visible'); }
+
+function posTooltip(e) {
+  const tt = document.getElementById('tooltip');
+  let x = e.clientX + 16, y = e.clientY + 16;
+  if (x + tt.offsetWidth  > window.innerWidth)  x = e.clientX - tt.offsetWidth  - 12;
+  if (y + tt.offsetHeight > window.innerHeight) y = e.clientY - tt.offsetHeight - 12;
+  tt.style.left = x + 'px';
+  tt.style.top  = y + 'px';
+}
+
+document.addEventListener('mousemove', e => {
+  if (document.getElementById('tooltip').classList.contains('visible')) posTooltip(e);
+});
+
+/* Redraw threads on scroll/resize */
+document.getElementById('flowOuter').addEventListener('scroll', () => {
+  requestAnimationFrame(() => drawAllThreads(selectedCode));
+});
+window.addEventListener('resize', () => {
+  requestAnimationFrame(() => drawAllThreads(selectedCode));
+});
+
+/* ── INIT ── */
+render();
+</script>
+</body>
+</html>
